@@ -1,6 +1,6 @@
 # Presence Tracker
 
-App web de controlo de presenças para eventos e aulas: adicionar nomes, marcar presente/ausente e guardar no `localStorage`. Demo estática em `docs/`.
+App web de controlo de presenças para eventos e aulas. A demo publicada é `docs/index.html` (localStorage): turmas, presente/atraso/ausente, CSV, colar vários nomes de uma vez, marcar todos presentes na data escolhida, e a percentagem de presenças de cada aluno. Apagar turma ou aluno pede confirmação.
 
 **Demo:** https://danielcodemoz.github.io/presence-tracker/
 
