@@ -178,6 +178,7 @@
             </div>
             <button type="button" class="ghost" id="exportSession">CSV da sessão</button>
             <button type="button" class="ghost" id="exportHistory">CSV do histórico</button>
+            <button type="button" class="ghost" id="markAll">Marcar todos presentes</button>
           </div>
           <form id="addStudentForm" class="toolbar">
             <div class="grow">
@@ -186,6 +187,14 @@
             </div>
             <button type="submit">Adicionar</button>
           </form>
+          <form id="bulkForm" class="toolbar">
+            <div class="grow">
+              <label for="bulkNames">Vários nomes, um por linha</label>
+              <textarea id="bulkNames" rows="4" placeholder="Ana Mucavele&#10;Bruno Sitoe"></textarea>
+            </div>
+            <button type="submit">Adicionar lista</button>
+          </form>
+          <p class="sub" id="bulkNote"></p>
           <ul class="students" id="studentList"></ul>
         </div>
       </section>
@@ -304,7 +313,7 @@
           var li = document.createElement("li");
           li.className = "student";
           li.innerHTML =
-            '<div class="name-wrap"><div class="name">' + escapeHtml(s.name) + '</div></div>' +
+            '<div class="name-wrap"><div class="name">' + escapeHtml(s.name) + '</div><div class="meta">' + attendanceRate(cls, s.id) + '</div></div>' +
             '<div class="marks">' +
               '<button type="button" class="ghost p" data-act="present" aria-pressed="' + (st === "present") + '">Presente</button>' +
               '<button type="button" class="ghost l" data-act="late" aria-pressed="' + (st === "late") + '">Atraso</button>' +
@@ -405,6 +414,46 @@
           if (k.indexOf(cls.id + "|") === 0) delete state.sessions[k];
         });
         state.currentClassId = state.classes[0] ? state.classes[0].id : "";
+        save(); render();
+      });
+      function attendanceRate(cls, sid) {
+        var n = 0, hit = 0;
+        Object.keys(state.sessions).forEach(function (k) {
+          if (k.indexOf(cls.id + "|") !== 0) return;
+          var mark = state.sessions[k][sid];
+          if (mark !== "present" && mark !== "late" && mark !== "absent") return;
+          n++;
+          if (mark === "present" || mark === "late") hit++;
+        });
+        if (!n) return "—";
+        return Math.round((100 * hit) / n) + "%";
+      }
+      document.getElementById("markAll").addEventListener("click", function () {
+        var cls = currentClass();
+        if (!cls) return;
+        cls.students.forEach(function (s) { setMark(cls, s.id, "present"); });
+        save(); render();
+      });
+      document.getElementById("bulkForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var cls = currentClass();
+        var note = document.getElementById("bulkNote");
+        if (!cls) return;
+        var raw = document.getElementById("bulkNames").value.split(/\r?\n/);
+        var existing = {};
+        cls.students.forEach(function (s) { existing[s.name.trim().toLowerCase()] = true; });
+        var added = 0, skipped = 0;
+        raw.forEach(function (line) {
+          var name = line.trim();
+          if (!name) return;
+          var key = name.toLowerCase();
+          if (existing[key]) { skipped++; return; }
+          existing[key] = true;
+          cls.students.push({ id: uid(), name: name });
+          added++;
+        });
+        document.getElementById("bulkNames").value = "";
+        note.textContent = "Adicionados: " + added + ". Ignorados (vazios ou repetidos): " + skipped + ".";
         save(); render();
       });
       document.getElementById("addStudentForm").addEventListener("submit", function (e) {
