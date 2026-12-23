@@ -126,7 +126,23 @@
       .layout, .kpis { grid-template-columns: 1fr; }
       li.student { grid-template-columns: 1fr; }
     }
-  </style>
+  
+  /* Register workspace: plum accent, stable status colours */
+  html[data-theme="light"] { --gold:#6d28d9; --accent:#6d28d9; --cyan:#6d28d9; --accent-dim:#ede9fe; }
+  html[data-theme="dark"] { --gold:#c4b5fd; --accent:#c4b5fd; --cyan:#c4b5fd; --accent-dim:#4c1d9533; }
+  h1 { font-size:clamp(1.8rem,4.5vw,3.2rem); letter-spacing:-.04em; }
+  .kpi { border-top:3px solid var(--accent); }
+  .kpi:nth-child(2){border-top-color:#16a34a}.kpi:nth-child(3){border-top-color:#d97706}.kpi:nth-child(4){border-top-color:#dc2626}
+  button { border-radius:9px; }
+  html { scrollbar-color: var(--accent) var(--bg); }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid var(--gold, #0f766e); outline-offset: 3px; }
+  .kpis { grid-template-columns: repeat(auto-fit,minmax(min(100%, 116px),1fr)); }
+  .marks button { min-height: 40px; }
+  .name-wrap { min-width: 0; overflow-wrap: anywhere; }
+  .student:focus-within { box-shadow: 0 0 0 2px rgba(15,118,110,.25); }
+  @media(max-width: 600px){ .student { flex-wrap: wrap; } .marks { flex-wrap: wrap; } }
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
   <header>
@@ -165,7 +181,8 @@
             <div class="kpi"><span>Presentes</span><b id="kPresent">0</b></div>
             <div class="kpi"><span>Atrasos</span><b id="kLate">0</b></div>
             <div class="kpi"><span>Ausentes</span><b id="kAbsent">0</b></div>
-            <div class="kpi"><span>Assiduidade</span><b id="kPct">0%</b></div>
+            <div class="kpi"><span>Por marcar</span><b id="kUnmarked">0</b></div>
+            <div class="kpi"><span>Assiduidade marcada</span><b id="kPct">0%</b></div>
           </div>
           <div class="toolbar">
             <div>
@@ -178,7 +195,7 @@
             </div>
             <button type="button" class="ghost" id="exportSession">CSV da sessão</button>
             <button type="button" class="ghost" id="exportHistory">CSV do histórico</button>
-            <button type="button" class="ghost" id="markAll">Marcar todos presentes</button>
+            <button type="button" class="ghost" id="markAll">Marcar pendentes presentes</button>
           </div>
           <form id="addStudentForm" class="toolbar">
             <div class="grow">
@@ -354,19 +371,22 @@
         var cls = currentClass();
         var marks = marksOf(cls);
         var total = cls.students.length;
-        var present = 0, late = 0, absent = 0;
+        var present = 0, late = 0, absent = 0, unmarked = 0;
         cls.students.forEach(function (s) {
-          var st = marks[s.id] || "absent";
+          var st = marks[s.id];
           if (st === "present") present++;
           else if (st === "late") late++;
-          else absent++;
+          else if (st === "absent") absent++;
+          else unmarked++;
         });
-        var pct = total ? Math.round(((present + late) / total) * 100) : 0;
+        var marked = present + late + absent;
+        var pct = marked ? Math.round(((present + late) / marked) * 100) + "%" : "—";
         document.getElementById("kTotal").textContent = total;
         document.getElementById("kPresent").textContent = present;
         document.getElementById("kLate").textContent = late;
         document.getElementById("kAbsent").textContent = absent;
-        document.getElementById("kPct").textContent = pct + "%";
+        document.getElementById("kUnmarked").textContent = unmarked;
+        document.getElementById("kPct").textContent = pct;
       }
 
       function render() {
@@ -431,7 +451,7 @@
       document.getElementById("markAll").addEventListener("click", function () {
         var cls = currentClass();
         if (!cls) return;
-        cls.students.forEach(function (s) { setMark(cls, s.id, "present"); });
+        cls.students.forEach(function (s) { if (!statusOf(cls, s.id)) setMark(cls, s.id, "present"); });
         save(); render();
       });
       document.getElementById("bulkForm").addEventListener("submit", function (e) {
@@ -472,7 +492,7 @@
       });
       document.getElementById("filter").addEventListener("input", function () { renderStudents(); });
 
-      function csvEscape(v) { return '"' + String(v).replace(/"/g, '""') + '"'; }
+      function csvEscape(v) { var str = String(v); if (/^\s*[=+\-@]/.test(str) || /^[\t\r\n]/.test(str)) str = "'" + str; return '"' + str.replace(/"/g, '""') + '"'; }
       function downloadCsv(name, rows) {
         var bom = "\uFEFF";
         var text = bom + rows.map(function (r) { return r.map(csvEscape).join(";"); }).join("\n");
@@ -493,7 +513,7 @@
         if (!cls) return;
         var rows = [["Turma", "Data", "Aluno", "Estado"]];
         cls.students.forEach(function (s) {
-          rows.push([cls.name, state.currentDate, s.name, labelStatus(statusOf(cls, s.id) || "absent")]);
+          rows.push([cls.name, state.currentDate, s.name, labelStatus(statusOf(cls, s.id))]);
         });
         downloadCsv("sessao-" + state.currentDate + ".csv", rows);
       });
@@ -509,7 +529,7 @@
         Object.keys(dates).sort().forEach(function (date) {
           var marks = state.sessions[sessionKey(cls.id, date)] || {};
           cls.students.forEach(function (s) {
-            rows.push([cls.name, date, s.name, labelStatus(marks[s.id] || "absent")]);
+            rows.push([cls.name, date, s.name, labelStatus(marks[s.id])]);
           });
         });
         downloadCsv("historico-" + cls.name.replace(/\s+/g, "_") + ".csv", rows);
