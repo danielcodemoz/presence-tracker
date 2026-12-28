@@ -143,6 +143,20 @@
   @media(max-width: 600px){ .student { flex-wrap: wrap; } .marks { flex-wrap: wrap; } }
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<style>
+.lab-tools{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;padding:.8rem 1rem;margin:1rem 0;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--accent) 7%,var(--card,var(--panel)));font-variant-numeric:tabular-nums}
+.lab-tools>*{min-width:0;max-width:100%}
+.lab-tools :is(button,select,input){background:var(--card,var(--panel));border:1px solid color-mix(in srgb,currentColor 21%,transparent);color:var(--text);min-height:40px;padding:.5rem .75rem;border-radius:10px;font:inherit;font-size:.88rem}
+.lab-tools button{cursor:pointer;font-weight:600}
+.lab-tools button:is(:hover,[aria-pressed=true]){color:var(--accent);border-color:currentColor;background:var(--accent-dim)}
+.lab-tools small{color:var(--muted)}
+.lab-tools strong{margin-right:auto}
+main :is(input,select,button,textarea):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+main :is(.panel,.card){min-width:0}
+@media(max-width:520px){.lab-tools{padding:.65rem;gap:.5rem}.lab-tools strong{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){main *,main *:before{transition:none!important}}
+.roll select{flex:1}#markAll:disabled{opacity:.7;cursor:default}.student:has([aria-pressed=true]){border-inline-start:3px solid var(--accent)}
+</style>
 </head>
 <body>
   <header>
@@ -212,7 +226,15 @@
             <button type="submit">Adicionar lista</button>
           </form>
           <p class="sub" id="bulkNote"></p>
-          <ul class="students" id="studentList"></ul>
+          <div class="lab-tools roll">
+          <strong id="visibleCount" role="status"></strong>
+          <select id="attendance" aria-label="Filtrar por assiduidade">
+            <option value="">Todos os alunos</option><option value="pending">Por marcar</option>
+            <option value="present">Presentes</option><option value="late">Atrasos</option><option value="absent">Ausentes</option>
+          </select>
+          <button type="button" id="clearFilters">Limpar filtros</button>
+        </div>
+        <ul class="students" id="studentList"></ul>
         </div>
       </section>
     </div>
@@ -313,13 +335,24 @@
         });
       }
 
+      var attendance = document.getElementById("attendance");
+      attendance.onchange = renderStudents;
+      document.getElementById("clearFilters").onclick = function () {
+        attendance.value = document.getElementById("filter").value = "";
+        renderStudents();
+      };
       function renderStudents() {
         var cls = currentClass();
         var list = document.getElementById("studentList");
         var q = document.getElementById("filter").value.trim().toLowerCase();
         var shown = cls.students.filter(function (s) {
-          return !q || s.name.toLowerCase().indexOf(q) >= 0;
+          return (!q || s.name.toLowerCase().includes(q)) &&
+            (!attendance.value || (statusOf(cls,s.id) || "pending") === attendance.value);
         });
+        document.getElementById("visibleCount").textContent = shown.length + " de " + cls.students.length;
+        document.getElementById("markAll").disabled = Boolean(q || attendance.value);
+        document.getElementById("markAll").textContent = q || attendance.value
+          ? "Limpa os filtros para marcar em lote" : "Marcar pendentes presentes";
         list.innerHTML = "";
         if (!shown.length) {
           list.innerHTML = '<li class="empty">Nenhum aluno neste filtro.</li>';
